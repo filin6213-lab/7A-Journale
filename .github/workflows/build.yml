@@ -1,28 +1,26 @@
-name: Build APK
+name: build
 on:
   push:
   workflow_dispatch:
 jobs:
-  build:
-    runs-on: ubuntu-latest
+  deb:
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 17
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: 8.11.1
-      - name: Find project
-        id: p
+      - name: Unzip
         run: |
-          F=$(find . -name settings.gradle.kts -not -path './.git/*' | head -1)
-          echo "Found: $F"
-          echo "dir=$(dirname "$F")" >> $GITHUB_OUTPUT
-      - run: gradle assembleDebug --stacktrace
-        working-directory: ${{ steps.p.outputs.dir }}
+          ZIP="$(ls *.zip | head -n 1)"
+          unzip -o "$ZIP" -d src
+      - run: brew install ldid make
+      - run: git clone --recursive https://github.com/theos/theos.git "$HOME/theos"
+      - name: Build
+        run: |
+          export THEOS="$HOME/theos"
+          export PATH="$(brew --prefix make)/libexec/gnubin:$PATH"
+          cd "$(dirname "$(find src -name Makefile | head -n 1)")"
+          make package FINALPACKAGE=1
       - uses: actions/upload-artifact@v4
         with:
-          name: school-journal-apk
-          path: ${{ steps.p.outputs.dir }}/app/build/outputs/apk/debug/*.apk
+          name: UblockOS-deb
+          path: src/**/packages/*.deb
+          if-no-files-found: error
